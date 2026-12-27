@@ -1,0 +1,9 @@
+name = "where-in-pi"
+defaultTargets = ["PiCover", "PiFormat"]
+leanOptions = { warningAsError = true }
+
+[[lean_lib]]
+name = "PiCover"
+
+[[lean_lib]]
+name = "PiFormat"

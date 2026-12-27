@@ -4,17 +4,19 @@ Search the first 10,000,000 decimal places of π or reconstruct any file from an
 
 ## Try it
 
-Run these commands in the directory containing the ZIP. Python can run the archive directly.
+Clone the repository and run these commands inside it.
 
 ```sh
-python3 where-in-pi.zip digits 031415
-python3 where-in-pi.zip text 'π'
-python3 where-in-pi.zip text Mitch
-python3 where-in-pi.zip letters MITCH
-python3 where-in-pi.zip --help
+python3 . digits 031415
+python3 . text 'π'
+python3 . text Mitch
+python3 . letters MITCH
+python3 . --help
 ```
 
-If your computer already extracted it, open the extracted directory and use `python3 where_in_pi.py` in place of `python3 where-in-pi.zip`. Run the tests there with `python3 -m unittest -v`.
+Run the tests with `python3 -m unittest -v`.
+
+Python can also run the whole project from a single ZIP. Build it with `git archive -o where-in-pi.zip HEAD`, then use `python3 where-in-pi.zip` in place of `python3 .` anywhere.
 
 ## Three representations
 
@@ -31,7 +33,7 @@ The letters mode starts at zero and replaces the running value with 26 times tha
 
 ## Find the fewest π slices for a file
 
-From the extracted directory, substitute any local file for `sample.bin` and choose new output paths. The commands also work with `python3 where-in-pi.zip` in place of `python3 .`.
+Substitute any local file for `sample.bin` and choose new output paths.
 
 ```sh
 python3 . ranges sample.bin sample.wip
@@ -57,7 +59,7 @@ By default, `ranges` selects the minimum count across the applicable encodings b
 | `dense` | Treat each 256-byte block as a big-endian integer and pad to 617 decimal digits. A final block of k bytes uses the number of digits in 256^k − 1. |
 | `zlib`, `bz2`, `lzma` | Compress the file with the selected standard library codec, then apply the dense encoding. |
 
-The guarantee covers these specific targets and the loaded prefix. A different encoding or a longer prefix might use fewer pairs. The map itself can exceed the original file size. For example, the bundled 147-byte `__main__.py` needed 65 pairs with `decimal`, 54 with `dense` and 43 with `zlib` in a local run. The 43-pair map occupied 197 bytes. Compression results can vary by library version. Inspect that run in [examples/main.tsv](examples/main.tsv) or try `python3 . unpack examples/main.wip restored.py` in the extracted directory.
+The guarantee covers these specific targets and the loaded prefix. A different encoding or a longer prefix might use fewer pairs. The map itself can exceed the original file size. For example, the bundled 147-byte `__main__.py` needed 65 pairs with `decimal`, 54 with `dense` and 43 with `zlib` in a local run. The 43-pair map occupied 197 bytes. Compression results can vary by library version. Inspect that run in [examples/main.tsv](examples/main.tsv) or try `python3 . unpack examples/main.wip restored.py`.
 
 ### Format and resource use
 
@@ -67,20 +69,31 @@ Range mode holds the input, encoded data and maps in memory. After 32 direct loo
 
 ## Lean verification
 
-[PiCover.lean](formal/PiCover.lean) contains an executable reference solver and its proofs. Lean 4.23.0 and its standard library suffice. From the extracted project directory, with Lean available on your path, run
+The proofs need only Lean 4.23.0 and its standard library. With [elan](https://github.com/leanprover/elan) installed, run
 
 ```sh
-(cd formal && lean -DwarningAsError=true PiCover.lean)
+(cd formal && lake build)
 python3 formal/check.py
 ```
 
-The first command checks the proof and prints the axioms used. The second also checks the first 32 digits against `pi.txt` and compares Lean’s ordered pairs with both Python search paths on 293 targets, including the decimal codes of all 256 bytes.
+The first command checks the proofs and prints the axioms they use. The second confirms that those are only Lean's three standard axioms, then compares the Lean definitions with the Python code on 1,666 cases built from the first 96 digits of `pi.txt`.
+
+[PiCover.lean](formal/PiCover.lean) contains an executable reference solver.
 
 - `run_correct` proves that taking any longest available match yields a minimum cover. Each step consumes at least one digit, so the target length bounds the number of steps.
 - `solve_correct` instantiates the proof with a terminating exhaustive search. A successful result consists of positive, in-bounds slices that reconstruct the target exactly. Every competing valid cover uses at least as many pairs. `solve_none_iff` characterizes impossible targets.
 - `decimal_file` proves that every finite byte file can be reconstructed from a minimum cover of its three-digit-per-byte encoding for any source beginning with the listed 32 digits of π. Those digits contain every decimal symbol.
 
-The theorem fixes the source and target digit strings. The checks against Python provide test evidence. Formal verification of the Python index, WIP2 serialization, compression codecs, automatic encoding selection and the computation of π remains outside the proof.
+[PiFormat.lean](formal/PiFormat.lean) covers the encodings and the WIP2 format.
+
+- `dense_roundtrip` proves that the dense encoding is reversible, and `dense_length` that its digit count follows from the byte count. `digitCount_le` shows that the padding width is as small as possible.
+- `auto_correct` proves that the pair count chosen across several encodings is at most that of any cover of any of them.
+- `records_roundtrip` proves that the short and wide records read back exactly.
+- `wip2_file` puts these together. Packing any byte file in any of the six encodings succeeds, uses the fewest pairs for that encoding, and unpacks to the original file. The source must begin with the 32 digits above, sizes must fit in 64 bits, and the `digits` encoding must be given ASCII digits.
+
+The Lean model of the format defines the real CRC-32. It treats zlib, bz2 and lzma as arbitrary codecs assumed to be lossless.
+
+The theorems are about the Lean definitions. The Python code is tested against them, and is not itself verified. The comparisons cover both search paths, the dense encoding around its block boundaries, whole WIP2 files byte for byte, and rejection of damaged maps. The compression libraries and the computation of π remain outside the proof.
 
 ## Original one-position-per-byte format
 
@@ -98,7 +111,7 @@ The WIP1 format uses a 16-byte header (four bytes for WIP1, an eight-byte length
 
 In a model of independent uniform decimal digits, a fixed k-digit target has probability 10 to the power of −k at each starting position. In N digits, the expected number of hits is max(0, N − k + 1) divided by 10 to the power of k. Overlapping windows need not be independent. This is a model for estimating scale. Whether every finite string appears somewhere in π is an open question.
 
-The bundled digits were computed locally with GNU MPFR. The lower and upper bounds for π gave identical truncated digits at all 10,000,000 places. For a larger local search you can replace pi.txt in the extracted directory with a verified longer prefix of fractional digits only, with no leading 3, decimal point, separators or line breaks. The standard search loads the digit file into memory. For very large data use a memory-mapped file and consider a suffix array for repeated queries.
+The bundled digits were computed locally with GNU MPFR. The lower and upper bounds for π gave identical truncated digits at all 10,000,000 places. For a larger local search you can replace pi.txt with a verified longer prefix of fractional digits only, with no leading 3, decimal point, separators or line breaks. The standard search loads the digit file into memory. For very large data use a memory-mapped file and consider a suffix array for repeated queries.
 
 ## Related work
 
