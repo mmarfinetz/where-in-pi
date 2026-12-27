@@ -48,7 +48,7 @@ For example, the five bytes of `Mitch` become `0332481717096` under the dense en
 
 ### What is minimized
 
-For a fixed digit string and π prefix, the algorithm **provably minimizes the number of pairs**. It takes the longest available match at the current offset, using the earliest position on ties. To see why, take an optimal cover and replace its beginning with that longest match. This consumes at least its first slice. If it ends inside a later slice, the unused suffix is itself a valid slice at a shifted position. The replacement cannot increase the count. Repeat the argument for the remaining target.
+For a fixed digit string and π prefix, the algorithm **provably minimizes the number of pairs**. It takes the longest available match at the current offset, using the earliest position on ties. To see why, take an optimal cover and replace its beginning with that longest match. This consumes at least its first slice. If it ends inside a later slice, the unused suffix is itself a valid slice at a shifted position. The replacement cannot increase the count. Repeat the argument for the remaining target. This is a classical result about greedy parsing. See [related work](#related-work).
 
 By default, `ranges` selects the minimum count across the applicable encodings below. To use exactly the same digit string as the original `file` command, run `python3 . ranges sample.bin sample.wip --encoding decimal`.
 
@@ -114,6 +114,18 @@ In a model of independent uniform decimal digits, a fixed k-digit target has pro
 The bundled digits were computed locally with GNU MPFR. The lower and upper bounds for π gave identical truncated digits at all 10,000,000 places. For a larger local search you can replace pi.txt with a verified longer prefix of fractional digits only, with no leading 3, decimal point, separators or line breaks. The standard search loads the digit file into memory. For very large data use a memory-mapped file and consider a suffix array for repeated queries.
 
 ## Related work
+
+The optimality theorem is not new. It is a special case of a known result, because the slices of a fixed source include every suffix of each slice.
+
+- M. Cohn and R. Khazan, *Parsing with prefix and suffix dictionaries*, Data Compression Conference, 1996. Greedy parsing uses the fewest phrases for any fixed suffix-closed dictionary, as restated by Crochemore et al. below.
+- M. Crochemore, A. Langiu and F. Mignosi, [Note on the greedy parsing optimality for dictionary-based text compression](https://arxiv.org/abs/1211.5350), 2012. Extends the result to dictionaries that change during parsing, and credits J. Storer and T. Szymanski (1982) with the case of LZ77 with an unbounded dictionary.
+- P.-F. Marteau, [On the adaptive covering complexity of strings](https://arxiv.org/abs/2610.26021), 2026. Proves greedy optimality by an exchange lemma for covers that draw on a fixed dictionary and on the text already decoded.
+- [cslib-frontier](https://github.com/cslib-community/cslib-frontier/blob/HEAD/CslibFrontier/Algorithms/Lean/LempelZiv/LZ77.lean) proves in Lean 4 that greedy LZ77 parsing uses the fewest phrases. Its phrases copy from the text already written and end with one extra symbol.
+- C.-S. Senjak and M. Hofmann, [An implementation of Deflate in Coq](https://arxiv.org/abs/1609.01220), 2016, and [lean-zip](https://github.com/kim-em/lean-zip) in Lean 4 prove that decompression inverts compression.
+
+This project formalizes the fixed-source case in Lean 4, applies it to the digits of π, and verifies a file format built on it.
+
+Other projects that look things up in π:
 
 - [Where in Pi Is](https://github.com/engelke/where-in-pi-is) searches decimal digit strings.
 - [Everything-PI](https://github.com/loryzeta33/Everything-PI) includes ASCII text search.
